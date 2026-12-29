@@ -1,0 +1,15 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { grade, prefixWords } from '../js/engine/grade.js'; import { textOf } from '../js/engine/text.js'; import { CHAPTERS } from '../data/revelation.krv.js';
+const v2 = textOf('1:2'); const st = g => Object.fromEntries(g.words.filter(w => w.st !== 'ok').map(w => [w.w, w.st]));
+test('404절 원문 그대로 / 띄어쓰기 없이 / 문장부호 추가 모두 정답', () => { for (const t of CHAPTERS.flat()) { assert.ok(grade(t, t).ok); assert.ok(grade(t, t.replace(/[ ,]/g, '')).ok); assert.ok(grade(t, t.split(' ').join(', ') + '.').ok); } });
+test('맥 자모 분리(NFD) 입력도 정답', () => assert.ok(grade(v2, v2.normalize('NFD')).ok));
+test('단어 누락', () => { const g = grade(v2, v2.replace('곧 ', '')); assert.equal(g.ok, false); assert.deepEqual(st(g), { '곧': 'miss' }); });
+test('조사 오류', () => { const g = grade(v2, v2.replace('말씀과', '말씀을')); assert.deepEqual(st(g), { '말씀과': 'sub' }); assert.equal(g.words[2].typed, '말씀을'); });
+test('유사 단어', () => assert.deepEqual(st(grade(v2, v2.replace('증거하였느니라', '증언하였느니라'))), { '증거하였느니라': 'sub' }));
+test('추가된 단어', () => { const g = grade(v2, v2.replace('요한은', '요한은 진실로')); assert.equal(g.ok, false); assert.deepEqual(st(g), {}); assert.equal(g.extras[0].text, '진실로'); });
+test('순서 변경', () => { const g = grade(v2, '하나님의 말씀과 예수 그리스도의 증거 곧 자기의 본 것을 다 증거하였느니라 요한은'); assert.equal(g.ok, false); assert.equal(g.words[0].st, 'move'); });
+test('옛 표기 차이는 인정, 다른 글자는 불인정', () => { const t = textOf('1:7'); assert.ok(grade(t, t.replace('볼찌어다', '볼지어다')).ok); assert.ok(!grade(t, t.replace('찌른', '지른')).ok); });
+test('개역개정 문구는 오답', () => assert.ok(!grade(textOf('1:8'), textOf('1:8').replace('가라사대', '이르시되')).ok));
+test('빈 입력·엉뚱한 입력', () => { assert.equal(grade(v2, '').words.every(w => w.st === 'miss'), true); assert.ok(!grade(v2, '가나다라마바사').ok); });
+test('절마다 어절 하나를 빼면 반드시 오답', () => { for (const t of CHAPTERS.flat()) { const w = t.split(' '); for (let i = 0; i < w.length; i += 3) assert.ok(!grade(t, w.filter((_, k) => k !== i).join(' ')).ok); } });
+test('앞부분 일치 어절 수', () => { assert.equal(prefixWords(v2, '요한은하나님의 말씀'), 2); assert.equal(prefixWords(v2, ''), 0); });

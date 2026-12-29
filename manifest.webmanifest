@@ -1,0 +1,2 @@
+{ "name": "담비의 왕국 – 요한계시록 암송", "short_name": "담비의 왕국", "lang": "ko", "start_url": "./index.html", "scope": "./", "display": "standalone", "orientation": "portrait", "background_color": "#86cdf0", "theme_color": "#6b4128",
+ "icons": [ { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "assets/icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" } ] }
