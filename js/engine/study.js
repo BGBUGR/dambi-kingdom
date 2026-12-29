@@ -61,8 +61,10 @@ export function submit(s, now = Date.now()) {
     for (const x in s.links) if (inside(x) && s.links[x].due != null && s.links[x].due <= now) s.links[x].due = dayStart(now) + 7 * DAY;
     ev.push({ type: 'linkok' });
   } else ev.push({ type: 'wrong' });
-  p.res = slim(g, now); study(s).done[`${c}:write`] = 1;
+  p.res = slim(g, now); clear(s); study(s).done[`${c}:write`] = 1;
   for (const k in s.drafts) if (s.drafts[k].res && k !== key(s)) delete s.drafts[k]; // 지난 채점지는 지금 것만 남긴다
   checkGrowth(s, now, ev); return ev;
 }
+/** 한 장 전체를 써서 채점까지 마치면 틀린 절이 있어도 그 장은 클리어로 남긴다 (장 시험 통과와는 따로) */
+export function clear(s) { const { c, a, b } = span(s); if (a === 1 && b === chapterLen(c) && draft(s).res) s.cleared[c] ||= draft(s).res.at; }
 export const rewrite = s => { delete s.drafts[key(s)]; };

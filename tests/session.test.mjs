@@ -155,3 +155,9 @@ test('선물: 레벨마다 하나, 한 번만, 저장·복원 유지, 고른 것
   s.level = 9; G.sync(s, T0); assert.equal(G.titleOf(s), '양 같은 신앙인'); assert.deepEqual(G.placed(s), ['i5', 'i7', 'i9']); G.wear(s, 't2'); G.wear(s, 't30'); G.place(s, 'i5'); G.place(s, 'i29'); assert.equal(G.titleOf(s), '믿음이 자라나는 자'); assert.deepEqual(G.placed(s), ['i7', 'i9']);
 });
 test('밀린 복습을 한 번에 써도 복습 경험치, 하루 한 번', () => { const s = fresh(); const w = t => { R.rewrite(s); R.write(s, CHAPTERS[0].slice(0, 3).join(' ')); R.submit(s, t); }; R.choose(s, 1, 1, 3, 'write'); w(T0); const e = s.exp, t = T0 + 2 * DAY; w(t); const f = s.exp - e; assert.ok(f === 30 || f === 60, String(f)); const g = s.exp; w(t); assert.equal(s.exp, g); });
+
+test('한 장 전체를 채점하면 점수와 상관없이 클리어, 일부만 쓰면 아님, 옛 기록도 이어짐', () => {
+  let s = fresh(); R.choose(s, 1, 1, 5, 'write'); R.write(s, CHAPTERS[0].slice(0, 5).join(' ')); R.submit(s, T0); assert.ok(!s.cleared[1]);
+  R.choose(s, 1, 1, 20, 'write'); R.write(s, CHAPTERS[0].slice(0, 9).join(' ')); R.submit(s, T0); assert.ok(s.cleared[1]); assert.ok(!s.exams[1]); assert.equal(ST.stageOf(s), 0);
+  const old = clone(s); delete old.cleared; assert.deepEqual(unpack(pack(old)).cleared, {});
+});

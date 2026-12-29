@@ -65,6 +65,7 @@ function nextGift() {
 function giftsModal() {
   const n = G.nextLevel(s), use = G.titleOf(s), on = G.placed(s), all = G.stamps(s).filter(x => G.has(s, x.id)), k = $('modal').querySelector('.sheet>div')?.scrollTop || 0;
   modal(`<h2>내 보물</h2>${n ? `<p class="small">레벨 ${n.lv} 선물: ${WHAT[n.kind]} ‘${esc(n.name)}’ · 경험치 ${n.left} 남음</p>` : '<p class="small">레벨 선물을 모두 모았어요!</p>'}
+  <h3>담비 성장</h3><p class="small">${STAGES[s.stage + 1] ? `장 시험을 통과하면 자라요. 다음 ‘${esc(STAGES[s.stage + 1].name)}’까지 ${ST.counts(s).exam} / ${STAGES[s.stage + 1].exam}장` : '담비가 끝까지 자랐어요!'}</p><div class="items grow">${STAGES.map((g, i) => `<div class="${i > s.stage ? 'lock' : i === s.stage ? 'now' : ''}" ${i === s.stage ? 'aria-current="true"' : ''}>${CHARACTER.render(g.id)}<small>${esc(g.name)}</small><small>${i > s.stage ? `시험 ${g.exam}장 통과` : i === s.stage ? '지금' : '달성'}</small></div>`).join('')}</div>
   <h3>칭호</h3><div class="tags">${G.mine(s, 'title').map(x => `<button class="tool" data-a="wear" data-id="${x.id}" aria-pressed="${x.name === use}">${esc(x.name)}</button>`).join('')}</div>
   <h3>아이템</h3><p class="small">누르면 담비 옆에 놓아요. 세 개까지 놓을 수 있어요.</p><div class="items">${G.LEVELS.filter(x => x.kind === 'item').map(x => G.has(s, x.id) ? `<button data-a="place" data-id="${x.id}" aria-pressed="${on.includes(x.id)}">${icon(x.icon)}<small>${esc(x.name)}</small></button>` : `<div class="lock">${icon(x.icon)}<small>레벨 ${x.lv}</small></div>`).join('')}</div>
   <h3>도장 ${all.length}개</h3>${G.nextStamps(s).map(x => `<div class="row"><span>${icon(x.icon)} ${x.name}</span><span>${x.now} / ${x.at}</span></div>`).join('')}<div class="items">${all.reverse().map(x => `<div>${icon(x.icon)}<small>${x.name}</small></div>`).join('')}</div>
@@ -132,8 +133,9 @@ function viewStudy() {
   if (m === 'write') {
     const p = R.draft(s), r = p.res;
     if (!r) return H + `<div class="body write"><textarea class="ans" id="stext" aria-label="${c}장 답안" placeholder="${a}절부터 ${b}절까지 이어서 써 보세요. 절 번호와 띄어쓰기는 채점하지 않아요." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">${esc(p.text)}</textarea></div>` + foot('<button class="btn" data-a="studysubmit">채점하기</button>');
-    return H + `<div class="body"><p class="res ${r.pass ? 'good' : 'bad'}">${r.pass ? `${r.n}절을 모두 정확하게 썼어요!` : `${r.pct}점 · ${r.n}절 중 ${r.ok}절 정확`}</p>${marks(c, r)}</div>` +
-      foot(`<button class="btn alt ${next || (r.pass && whole) ? '' : 'wide'}" data-a="rewrite">다시 쓰기</button>${next ? `<button class="btn" data-a="studych" data-c="${next}">${next}장으로</button>` : r.pass && whole && !s.exams[c] ? `<button class="btn" data-a="exam" data-c="${c}">${c}장 시험 보기</button>` : ''}`);
+    R.clear(s); // 한 장 전체를 채점했으면 점수와 상관없이 클리어
+    return H + `<div class="body"><p class="res ${r.pass || whole ? 'good' : 'bad'}">${whole ? `${c}장 클리어! ` : ''}${r.pass ? `${r.n}절을 모두 정확하게 썼어요!` : `${r.pct}점 · ${r.n}절 중 ${r.ok}절 정확`}</p>${r.pass && whole && !s.exams[c] ? `<div class="tools" style="margin:0 0 8px"><button class="tool" data-a="exam" data-c="${c}">${c}장 시험 보기</button></div>` : ''}${marks(c, r)}</div>` +
+      `<div class="foot steps three"><button class="btn alt" data-a="pickview">처음으로</button><button class="btn alt" data-a="rewrite">다시 쓰기</button>${next || c < 22 ? '<button class="btn" data-a="nextchap">다음 장으로</button>' : ''}</div>`;
   }
   const verse = id => {
     const v = T.parse(id)[1], w = T.wordsOf(id); let h;
@@ -242,7 +244,7 @@ function viewMap() {
     return `<h3>${k}장 · ${mm}/${n}절 암기 (${Math.round(mm / n * 100)}%)${s.exams[k] ? ' · 장 시험 통과' : ''}</h3><div class="grid">${ids.map((id, i) => { const v = s.verses[id], m = ST.mastery(v); return `<button class="cell s${m} ${ST.isDue(v, t) ? 'due' : ''}" data-a="verse" data-id="${id}" aria-label="${i + 1}절 ${LV[m]}${ST.isDue(v, t) ? ' 복습 필요' : ''}">${i + 1}<small>${MARK[m]}${v?.linked ? ' ∞' : ''}</small></button>`; }).join('')}</div>`; }).join('')}
   <div class="legend">${LV.map((x, i) => `<span><i class="s${i}">${MARK[i]}</i>${x}</span>`).join('')}<span><i style="background:var(--coral);color:#fff">!</i>복습 필요</span><span>∞ 연결 암송 성공</span></div>
   <h3>원하는 구간 이어서 암송</h3><div class="pick"><select id="lc" aria-label="장">${OPEN_CHAPTERS.map(k => `<option value="${k}">${k}장</option>`).join('')}</select><select id="la" aria-label="시작 절">${opt(T.chapterLen(ch[0]), 1)}</select>~<select id="lb" aria-label="끝 절">${opt(T.chapterLen(ch[0]), Math.max(2, Math.min(5, c.learned)))}</select>절 <button class="tool" data-a="range">암송하기</button></div><p class="tip" id="emsg" role="status" style="margin-top:8px" hidden></p>
-  <h3>22장 여정</h3><div class="chaps">${Array.from({ length: 22 }, (_, i) => { const k = i + 1, o = ch.includes(k); return `<div class="${s.exams[k] ? 'pass' : o ? 'open' : ''}">${k}장<small>${s.exams[k] ? '통과' : o ? '도전 중' : T.chapterLen(k) + '절'}</small></div>`; }).join('')}</div><p class="small" style="margin-top:6px">범위를 골라 하는 학습과 장 시험은 22장 모두 할 수 있어요.</p>
+  <h3>22장 여정</h3><div class="chaps">${Array.from({ length: 22 }, (_, i) => { const k = i + 1, o = ch.includes(k); return `<div class="${s.exams[k] ? 'pass' : s.cleared[k] ? 'clear' : o ? 'open' : ''}">${k}장<small>${s.exams[k] ? '통과' : s.cleared[k] ? '클리어' : o ? '도전 중' : T.chapterLen(k) + '절'}</small></div>`; }).join('')}</div><p class="small" style="margin-top:6px">범위를 골라 하는 학습과 장 시험은 22장 모두 할 수 있어요.</p>
 ${g ? `<h3>다음 성장: ${esc(g.name)}</h3><div class="row"><span>통과한 장 시험</span><span>${c.exam} / ${g.exam}장</span></div>` : ''}
   <h3>${D.getMonth() + 1}월 학습 달력</h3><div class="cal">${[...'일월화수목금토'].map(x => `<b style="font-weight:400;color:var(--soft)">${x}</b>`).join('')}${'<span></span>'.repeat(first)}${Array.from({ length: last }, (_, i) => { const k = ST.dayKey(+new Date(D.getFullYear(), D.getMonth(), i + 1)); return `<span class="${s.days[k]?.acts ? 'on' : ''} ${i + 1 === D.getDate() ? 'now' : ''}">${i + 1}</span>`; }).join('')}</div>
   <h3>최근 7일 학습 시간(분)</h3><div class="week">${wk.map(x => `<div>${x.v || ''}<i style="height:${x.v / mx * 62}%"></i>${x.n}</div>`).join('')}</div>
@@ -298,7 +300,7 @@ function settingsModal() {
   <div id="sfree" ${g.type === 'free' ? '' : 'hidden'} style="margin-top:8px">하루 새 말씀 <select id="snew">${[1, 2, 3, 4, 5, 7, 10].map(n => `<option ${s.settings.dailyNew === n ? 'selected' : ''}>${n}</option>`).join('')}</select> 절</div>
   <p class="small" id="squota" style="margin-top:6px">하루 새 말씀 ${q}절씩 외워요. 밀려도 남은 날에 맞춰 다시 나눠요.</p>
   ${canSpeak() ? `<h3>말씀 듣기</h3><label class="sw">말씀 듣기 속도 <select id="srate">${[[.6, '느리게'], [.9, '보통'], [1.2, '빠르게']].map(([v, n]) => `<option value="${v}" ${s.settings.ttsRate === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
-  <h3>기록 백업</h3><p class="small">학습 기록은 이 기기에 저장돼요. 기기를 바꾸기 전에 백업해 주세요.</p>
+  <h3>기록 백업</h3><p class="small">학습 기록은 이 기기에만 저장돼요. 앱을 지우거나 기기를 바꾸기 전에 꼭 백업해 주세요.</p>
   <label class="sw" id="cloudrow" ${cloudOK ? '' : 'hidden'}><input type="checkbox" id="scloud" ${s.settings.cloud ? 'checked' : ''}>내 Claude 계정에도 사본 저장</label>
   <div class="tools"><button class="tool" data-a="export">파일로 저장</button><button class="tool" data-a="copy">글자로 복사</button><button class="tool" data-a="import">불러오기</button></div><div id="bk"></div>
   <h3>정보</h3><p class="small">담비의 왕국 ${VERSION} · 본문: 성경전서 개역한글판 (대한성서공회, 1961)<br>글꼴: 주아, 고운돋움 (SIL OFL)</p>
@@ -310,6 +312,8 @@ function onboarding(found) {
   <div class="foot"><button class="btn" data-a="begin">왕국으로 들어가기</button></div>`);
 }
 
+/** 저장 공간이 부족할 때 브라우저가 기록을 저절로 지우지 않도록 요청한다 (브라우저가 거절할 수 있음) */
+const keepSave = () => navigator.storage?.persist?.().catch(() => {});
 /* ───── 동작 ───── */
 function go(fn) { tab = s.tab = 'learn'; s.view = 'auto'; closeModal(); hush(); fn(); save(); render(); say(s.cur ? intro() : pick(LINES.done)); }
 const intro = () => { const c = s.cur; return c.kind === 'link' ? '이어서 암송해 보자!' : c.kind === 'review' ? pick(LINES.review) : c.step === 'read' ? pick(LINES.read) : '이어서 해 보자!'; };
@@ -352,6 +356,11 @@ const actions = {
     const p = R.draft(s), a = R.amount(s); if (!p.text.trim()) return say('한 글자부터 시작해 보자!');
     if (a < .9 && !b.dataset.ok) { b.dataset.ok = 1; b.textContent = '이대로 채점하기'; return say(`아직 ${Math.round(a * 100)}%쯤 썼어. 그래도 채점할까?`); }
     const ev = R.submit(s, now()); document.activeElement?.blur?.(); save(); render(); react(ev);
+  },
+  nextchap: () => {
+    const n = R.nextCh(s); hush();
+    if (n) R.goto(s, n); else { const c = R.span(s).c + 1; if (c > 22) return; R.choose(s, c, 1, T.chapterLen(c), 'read'); }
+    save(); render(); say(n ? '천천히 떠올려 보자.' : pick(LINES.read));
   },
   rewrite: () => { R.rewrite(s); save(); render(); say('천천히 떠올려 보자.'); },
   writeall: b => { R.choose(s, +b.dataset.c, +b.dataset.f, +b.dataset.l, 'write'); s.tab = tab = 'learn'; actions.study(); },
@@ -438,6 +447,7 @@ async function boot() {
     const due = S.dueReviews(s, now()).length;
     say(gap > 3 * DAY ? pick(LINES.long) : tab === 'exam' ? '쓰던 답안부터 이어가자!' : s.view === 'study' ? '보던 데부터 이어가자!' : s.view !== 'auto' ? pick(LINES.hello) : s.cur ? (due && gap > 6 * 3600e3 ? `아까 외우던 말씀부터! 복습 ${due}절도 기다려.` : LINES.resume[0]) : pick(LINES.hello)); save();
   }
+  if (back) keepSave();
   connectCloud(!back);
 }
 async function connectCloud(fresh) {

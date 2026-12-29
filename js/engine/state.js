@@ -13,7 +13,7 @@ export function newState(now = Date.now()) {
     verses: {}, links: {}, linkQueue: [], cur: null, stash: null, serial: 1,
     exp: 0, level: 1, stage: 0, ledger: {}, days: {}, today: null, quick: null, recent: [], exams: {}, papers: {}, examLog: {}, examPast: {}, examView: 0, tab: 'learn',
     gifts: null, title: null, deco: null, // 받은 선물, 고른 칭호, 풍경에 놓은 아이템(null이면 자동)
-    study: null, drafts: {}, view: 'pick', back: null, // 범위 학습: 고른 범위, 쓰던 답안, 학습 칸 화면(pick·study·auto), 한 절 연습 뒤 돌아갈 곳
+    cleared: {}, study: null, drafts: {}, view: 'pick', back: null, // 범위 학습: 고른 범위, 쓰던 답안, 학습 칸 화면(pick·study·auto), 한 절 연습 뒤 돌아갈 곳
   };
 }
 export const newVerse = () => ({
