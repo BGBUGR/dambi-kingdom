@@ -308,11 +308,21 @@ function settingsModal() {
   <div id="sfree" ${g.type === 'free' ? '' : 'hidden'} style="margin-top:8px">하루 새 말씀 <select id="snew">${[1, 2, 3, 4, 5, 7, 10].map(n => `<option ${s.settings.dailyNew === n ? 'selected' : ''}>${n}</option>`).join('')}</select> 절</div>
   <p class="small" id="squota" style="margin-top:6px">하루 새 말씀 ${q}절씩 외워요. 밀려도 남은 날에 맞춰 다시 나눠요.</p>
   ${canSpeak() ? `<h3>말씀 듣기</h3><label class="sw">말씀 듣기 속도 <select id="srate">${[[.6, '느리게'], [.9, '보통'], [1.2, '빠르게']].map(([v, n]) => `<option value="${v}" ${s.settings.ttsRate === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
-  ${real ? '<p class="small">미리보기에서는 백업과 불러오기를 할 수 없어요.</p>' : `<h3>기록 백업</h3><p class="small">학습 기록은 이 기기에만 저장돼요. 앱을 지우거나 기기를 바꾸기 전에 꼭 백업해 주세요.</p>
+  ${real ? '<p class="small">미리보기에서는 백업, 불러오기, 초기화를 할 수 없어요.</p>' : `<h3>기록 백업</h3><p class="small">학습 기록은 이 기기에만 저장돼요. 앱을 지우거나 기기를 바꾸기 전에 꼭 백업해 주세요.</p>
   <label class="sw" id="cloudrow" ${cloudOK ? '' : 'hidden'}><input type="checkbox" id="scloud" ${s.settings.cloud ? 'checked' : ''}>내 Claude 계정에도 사본 저장</label>
-  <div class="tools"><button class="tool" data-a="export">파일로 저장</button><button class="tool" data-a="copy">글자로 복사</button><button class="tool" data-a="import">불러오기</button></div><div id="bk"></div>`}
+  <div class="tools"><button class="tool" data-a="export">파일로 저장</button><button class="tool" data-a="copy">글자로 복사</button><button class="tool" data-a="import">불러오기</button></div><div id="bk"></div>
+  <h3>처음부터 다시</h3><div class="tools"><button class="tool danger" data-a="reset">기록 초기화</button></div>`}
   <h3>정보</h3><p class="small"><span data-a="ver">담비의 왕국 ${VERSION}</span> · 본문: 성경전서 개역한글판 (대한성서공회, 1961)<br>글꼴: 주아, 고운돋움 (SIL OFL)</p>
   <div class="foot"><button class="btn" data-a="saveset">완료</button></div>`);
+}
+/** 되돌릴 수 없으므로 '초기화'라고 직접 써야 버튼이 열린다 */
+function resetModal() {
+  const c = ST.counts(s);
+  modal(`<h2>정말 처음부터 다시 할까요?</h2><p class="warn">레벨 ${s.level}, 암기 ${c.memo}절, 시험 통과 ${c.exam}장과 칭호, 아이템, 쓰던 답안이 모두 지워져요. 되돌릴 수 없어요.</p><p class="small">나중에 되살리고 싶다면 먼저 백업해 두세요.${s.settings.cloud ? ' Claude 계정에 저장한 사본은 지워지지 않아요.' : ''}</p>
+  <div class="tools"><button class="tool" data-a="copy">글자로 복사</button><button class="tool" data-a="export">파일로 저장</button></div><div id="bk"></div>
+  <h3>지우려면 아래에 ‘초기화’라고 써 주세요</h3><input class="t" id="rword" autocomplete="off" placeholder="초기화" aria-label="확인 글자">
+  <div class="tools"><button class="tool danger" id="rgo" data-a="doreset" disabled>모두 지우기</button></div>
+  <div class="foot"><button class="btn" data-a="close">그만두기</button></div>`);
 }
 function onboarding(found) {
   modal(`<div class="center">${CHARACTER.render('baby')}<h2>안녕! 나는 담비야.</h2><p>요한계시록을 함께 외우면서<br>우리 왕국을 키워 줄래?</p></div>${found ? '<button class="btn alt" style="width:100%;margin-top:12px" data-a="restorecloud">저장된 내 왕국 불러오기</button>' : ''}<h3>왕국의 주인 이름</h3><input class="t" id="oname" maxlength="10" placeholder="닉네임" autocomplete="off"><p class="small" id="opre" style="margin:6px 0 0">이름을 넣으면 왕국 이름이 정해져요.</p>
@@ -320,8 +330,6 @@ function onboarding(found) {
   <div class="foot"><button class="btn" data-a="begin">왕국으로 들어가기</button></div>`);
 }
 
-/** 저장 공간이 부족할 때 브라우저가 기록을 저절로 지우지 않도록 요청한다 (브라우저가 거절할 수 있음) */
-const keepSave = () => navigator.storage?.persist?.().catch(() => {});
 /* ───── 동작 ───── */
 function go(fn) { tab = s.tab = 'learn'; s.view = 'auto'; closeModal(); hush(); fn(); save(); render(); say(s.cur ? intro() : pick(LINES.done)); }
 const intro = () => { const c = s.cur; return c.kind === 'link' ? '이어서 암송해 보자!' : c.kind === 'review' ? pick(LINES.review) : c.step === 'read' ? pick(LINES.read) : '이어서 해 보자!'; };
@@ -392,6 +400,13 @@ const actions = {
     s.settings.goal = { type, end }; s.settings.dailyNew = +$('snew').value; if ($('srate')) s.settings.ttsRate = +$('srate').value;
     s.settings.cloud = !!cloudOK && !!$('scloud')?.checked; ST.rollDay(s, now()).quota = ST.dailyQuota(s, now()); save(); closeModal(); render();
   },
+  reset: () => { if (!real) resetModal(); },
+  doreset: async () => {
+    if (real || $('rword')?.value.trim() !== '초기화') return;
+    const rev = s.rev; hush(); s = ST.newState(now()); s.rev = rev; ST.rollDay(s, now()); cloudSave = null;
+    store.save(s); store.save(s); await store.idbPut(); // 두 칸과 사본을 모두 빈 기록으로 덮어 옛 기록이 되살아나지 않게 한다
+    giftQ.length = 0; tab = 'learn'; past = false; shownStage = -1; render(); say(''); onboarding(null); connectCloud(true);
+  },
   export: async () => { try { await cloud.saveFile(`dambi-${ST.dayKey(now())}.json`, pack(s)); } catch { $('bk').innerHTML = '<p class="warn">파일로 저장하지 못했어요. 글자로 복사를 써 주세요.</p>'; } },
   copy: async () => { const raw = pack(s); $('bk').innerHTML = '<p class="small" id="cp" style="margin:8px 0 4px">아래 글자를 메모장에 붙여 두세요.</p><textarea readonly id="bt" aria-label="백업 내용"></textarea>'; $('bt').value = raw; $('bt').select(); try { await navigator.clipboard.writeText(raw); $('cp').textContent = '복사했어요. 메모장에 붙여 두세요.'; } catch { /* 직접 복사 */ } },
   import: () => { $('bk').innerHTML = '<p class="small" style="margin:8px 0 4px">백업 파일을 고르거나 글자를 붙여 넣으세요.</p><input type="file" id="bf" accept=".json,application/json,text/plain" style="margin-bottom:6px;max-width:100%"><textarea id="bt" aria-label="백업 붙여넣기"></textarea><div id="bmsg"></div><button class="tool" data-a="doimport">확인하기</button>'; },
@@ -420,6 +435,7 @@ document.addEventListener('input', e => {
   else if (x.id === 'stext') { R.write(s, x.value); save(); }
   else if (x.id === 'ans') act({ t: 'draft', text: x.value });
   else if (x.dataset.b != null) act({ t: 'blank', i: +x.dataset.b, text: x.value });
+  else if (x.id === 'rword') $('rgo').disabled = x.value.trim() !== '초기화';
   else if (x.id === 'oname') $('opre').textContent = x.value.trim() ? `${x.value.trim()}왕국이 세워질 거야!` : '이름을 넣으면 왕국 이름이 정해져요.';
   else if (x.id === 'sgoal') { $('sdate').hidden = x.value !== 'date'; $('sfree').hidden = x.value !== 'free'; quota(); } else if (['sdate', 'snew'].includes(x.id)) quota();
 });
@@ -466,7 +482,7 @@ async function boot() {
     const due = S.dueReviews(s, now()).length;
     say(gap > 3 * DAY ? pick(LINES.long) : tab === 'exam' ? '쓰던 답안부터 이어가자!' : s.view === 'study' ? '보던 데부터 이어가자!' : s.view !== 'auto' ? pick(LINES.hello) : s.cur ? (due && gap > 6 * 3600e3 ? `아까 외우던 말씀부터! 복습 ${due}절도 기다려.` : LINES.resume[0]) : pick(LINES.hello)); save();
   }
-  if (back) keepSave();
+  if (back) ask();
   connectCloud(!back);
 }
 async function connectCloud(fresh) {
