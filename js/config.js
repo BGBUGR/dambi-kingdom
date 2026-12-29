@@ -1,5 +1,5 @@
 // 게임/학습 밸런스 값. 코드 수정 없이 이 파일만 바꿔 조정한다.
-export const VERSION = '0.1.9';
+export const VERSION = '0.1.10';
 
 // VER 0.1은 1장만 연다. 1장 검증이 끝나면 [1,2,3,...,22]로 바꾸면 전체가 열린다.
 export const OPEN_CHAPTERS = [1];

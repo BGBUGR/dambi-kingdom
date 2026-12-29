@@ -358,6 +358,8 @@ const actions = {
     const ev = R.submit(s, now()); document.activeElement?.blur?.(); save(); render(); react(ev);
   },
   nextchap: () => {
+    const n = R.nextCh(s); // 여러 장을 골랐으면 고른 다음 장으로 이어서 간다
+    if (n) { hush(); R.goto(s, n); save(); render(); say(`이제 ${n}장이야. 천천히 떠올려 보자.`); return; }
     // 방금 쓴 절 바로 다음 구간을 미리 골라 두고, 절 수는 범위 화면에서 정하게 한다
     const { c, a, b } = R.span(s), N = T.chapterLen(c), len = b - a + 1, more = b < N; if (!more && c >= 22) return; hush();
     if (more) R.choose(s, c, b + 1, b + len, 'read'); else R.choose(s, c + 1, 1, len === N ? T.chapterLen(c + 1) : len, 'read');

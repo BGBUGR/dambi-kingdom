@@ -76,6 +76,14 @@ assert.ok(await p.evaluate(() => document.fonts.ready.then(() => document.fonts.
   assert.ok(await pg.evaluate(() => [...document.querySelectorAll('.steps .btn')].every(b => b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().right <= innerWidth)), '결과 버튼 잘림');
   await pg.locator('[data-a=nextchap]').click(); // 아래에서 저장까지 확인
   await pg.getByText(/2장/).first().waitFor(); await pg.reload(); assert.ok(await pg.evaluate(async () => { const { Store } = await import('./js/store.js'); const x = await new Store().load(); return x.cleared[1] && x.study.a === 1; })); await c5.close(); }
+// 쓰기를 마친 뒤 '다음으로': 고른 다음 장 → 없으면 이어지는 구간
+{ const { CHAPTERS } = await import('../data/revelation.krv.js');
+  await Promise.all([[[1], 1, 5, 'pick 1 1 6-10'], [[1], 16, 20, 'pick 2 2 1-5'], [[1, 3], 1, 20, 'study 1,3 3'], [[22], 17, 21, null]].map(async ([chs, a, z, want]) => {
+    const [c, w] = await mk('iPhone SE'); await w.goto(URL_); await w.fill('#oname', '하늘'); await w.locator('[data-a=begin]').click();
+    await w.evaluate(async ([chs, a, z, t]) => { const { Store } = await import('./js/store.js'), R = await import('./js/engine/study.js'); const st = new Store(), x = await st.load(); R.choose(x, chs[0], a, z, 'write'); chs.slice(1).forEach(k => R.toggle(x, k)); R.write(x, t); R.submit(x); x.tab = 'learn'; x.view = 'study'; st.save(x); await st.idbPut(); }, [chs, a, z, CHAPTERS[chs[0] - 1].slice(a - 1, z).join(' ')]);
+    const p = await c.newPage(); await w.close(); await p.goto(URL_); await p.locator('.steps').waitFor(); const nb = p.locator('[data-a=nextchap]');
+    if (!want) assert.equal(await nb.count(), 0); else { await nb.click(); const got = await p.evaluate(async () => { const { Store } = await import('./js/store.js'); const s = await new Store().load(), t = s.study; return `${s.view} ${t.chs} ${t.at}` + (t.chs.length === 1 ? ` ${t.a}-${t.b}` : ''); }); assert.equal(got, want); }
+    await c.close(); })); }
 // 모든 칭호가 좁은 화면에서도 잘리지 않음
 { const { LEVELS } = await import('../js/engine/rewards.js'); const [c4, w] = await mk('iPhone SE'); await w.goto(URL_); await w.fill('#oname', '하늘'); await w.locator('[data-a=begin]').click(); for (const x of LEVELS.filter(x => x.kind === 'title')) assert.ok(await w.evaluate(n => { const e = document.querySelector('.who small'); e.lastChild.textContent = n; return e.scrollWidth <= e.clientWidth; }, x.name), x.name); await c4.close(); }
 for (const [d, h] of [['iPhone SE'], ['Galaxy S9+'], ['Pixel 7'], ['iPhone 13 Pro Max'], ['iPhone SE', 260]]) { const [c2, q] = await mk(d); await q.goto(URL_); await q.fill('#oname', '가'.repeat(10)); await q.locator('[data-a=begin]').click(); if (h) { await q.evaluate(raw => { localStorage.clear(); localStorage['dambi.save.A'] = raw; }, bk); }
