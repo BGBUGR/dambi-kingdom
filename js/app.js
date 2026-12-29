@@ -135,7 +135,7 @@ function viewStudy() {
     if (!r) return H + `<div class="body write"><textarea class="ans" id="stext" aria-label="${c}장 답안" placeholder="${a}절부터 ${b}절까지 이어서 써 보세요. 절 번호와 띄어쓰기는 채점하지 않아요." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">${esc(p.text)}</textarea></div>` + foot('<button class="btn" data-a="studysubmit">채점하기</button>');
     R.clear(s); // 한 장 전체를 채점했으면 점수와 상관없이 클리어
     return H + `<div class="body"><p class="res ${r.pass || whole ? 'good' : 'bad'}">${whole ? `${c}장 클리어! ` : ''}${r.pass ? `${r.n}절을 모두 정확하게 썼어요!` : `${r.pct}점 · ${r.n}절 중 ${r.ok}절 정확`}</p>${r.pass && whole && !s.exams[c] ? `<div class="tools" style="margin:0 0 8px"><button class="tool" data-a="exam" data-c="${c}">${c}장 시험 보기</button></div>` : ''}${marks(c, r)}</div>` +
-      `<div class="foot steps three"><button class="btn alt" data-a="pickview">처음으로</button><button class="btn alt" data-a="rewrite">다시 쓰기</button>${next || c < 22 ? '<button class="btn" data-a="nextchap">다음 장으로</button>' : ''}</div>`;
+      `<div class="foot steps three"><button class="btn alt" data-a="pickview">처음으로</button><button class="btn alt" data-a="rewrite">다시 쓰기</button>${b < N || c < 22 ? '<button class="btn" data-a="nextchap">다음으로</button>' : ''}</div>`;
   }
   const verse = id => {
     const v = T.parse(id)[1], w = T.wordsOf(id); let h;
@@ -358,9 +358,11 @@ const actions = {
     const ev = R.submit(s, now()); document.activeElement?.blur?.(); save(); render(); react(ev);
   },
   nextchap: () => {
-    const n = R.nextCh(s); hush();
-    if (n) R.goto(s, n); else { const c = R.span(s).c + 1; if (c > 22) return; R.choose(s, c, 1, T.chapterLen(c), 'read'); }
-    save(); render(); say(n ? '천천히 떠올려 보자.' : pick(LINES.read));
+    // 방금 쓴 절 바로 다음 구간을 미리 골라 두고, 절 수는 범위 화면에서 정하게 한다
+    const { c, a, b } = R.span(s), N = T.chapterLen(c), len = b - a + 1, more = b < N; if (!more && c >= 22) return; hush();
+    if (more) R.choose(s, c, b + 1, b + len, 'read'); else R.choose(s, c + 1, 1, len === N ? T.chapterLen(c + 1) : len, 'read');
+    s.view = 'pick'; s.back = null;
+    save(); render(); $('pa')?.scrollIntoView({ block: 'nearest' }); say('다음은 몇 절까지 외울까?');
   },
   rewrite: () => { R.rewrite(s); save(); render(); say('천천히 떠올려 보자.'); },
   writeall: b => { R.choose(s, +b.dataset.c, +b.dataset.f, +b.dataset.l, 'write'); s.tab = tab = 'learn'; actions.study(); },
