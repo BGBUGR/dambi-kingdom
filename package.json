@@ -1,1 +1,1 @@
-{ "name": "dambi-kingdom", "version": "0.1.13", "private": true, "type": "module", "scripts": { "test": "node --test tests/*.test.mjs", "start": "python3 -m http.server 8080" } }
+{ "name": "dambi-kingdom", "version": "0.1.14", "private": true, "type": "module", "scripts": { "test": "node --test tests/*.test.mjs", "start": "python3 -m http.server 8080" } }

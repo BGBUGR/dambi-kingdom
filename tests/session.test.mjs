@@ -78,10 +78,7 @@ test('오래 쉬어도 레벨·진도 유지, 연속 일수만 다시 시작', (
   const { exp, level } = s, c = ST.counts(s), t = T0 + 40 * DAY; ST.rollDay(s, t);
   assert.equal(s.exp, exp); assert.equal(s.level, level); assert.deepEqual(ST.counts(s), c); assert.equal(ST.streak(s, T0), 1); assert.equal(ST.streak(s, t), 0); assert.equal(ST.totalDays(s), 1);
 });
-test('목표 기간별 하루 분량과 재조정', () => {
-  const s = fresh(); s.settings.goal = { type: '90', end: T0 + 89 * DAY }; assert.equal(ST.dailyQuota(s, T0), 5);
-  assert.equal(ST.dailyQuota(s, T0 + 45 * DAY), 9); s.settings.goal.end = T0 + 364 * DAY; assert.equal(ST.dailyQuota(s, T0), 2);
-});
+test('목표 기간을 정해 둔 옛 기록도 그대로 열리고 하루 분량은 정한 절 수를 따름', () => { const s = fresh(); s.settings.goal = { type: '90', end: T0 + 89 * DAY }; const r = unpack(pack(s)); r.today = null; ST.rollDay(r, T0); assert.equal(r.today.quota, 20); });
 const fakeLS = () => { const m = {}; return { m, getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; };
 test('저장소: 마지막 칸이 깨져도 직전 상태로 복구', () => {
   const ls = fakeLS(), st = new Store(ls), s = fresh(); S.startNext(s, T0);

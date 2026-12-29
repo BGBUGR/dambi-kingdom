@@ -299,14 +299,8 @@ function verseModal(id) {
   <div class="row" style="margin-top:8px"><span>숙련도</span><span>${LV[m]}</span></div><div class="row"><span>정답 / 오답 / 힌트</span><span>${v ? `${v.ok} / ${v.ng} / ${v.hints}` : '0 / 0 / 0'}</span></div><div class="row"><span>다음 복습</span><span>${v?.learned ? when(v.due) : '–'}</span></div>${weak.length ? `<div class="row"><span>취약 단어</span><span>${esc(weak.join(', '))}</span></div>` : ''}
   <div class="foot"><button class="btn alt" data-a="close">닫기</button><button class="btn" data-a="go" data-id="${id}">${v?.learned ? '암송 연습' : '이 말씀 외우기'}</button></div>`);
 }
-const inDays = n => { const d = new Date(ST.dayStart(now())); d.setDate(d.getDate() + n - 1); return +d; };
 function settingsModal() {
-  const g = s.settings.goal, q = ST.dailyQuota(s, now());
   modal(`<h2>설정</h2><h3>이름</h3><input class="t" id="sname" maxlength="10" value="${esc(s.name)}">
-  <h3>목표 기간</h3><select id="sgoal" style="width:100%">${[['free', '기간 없이 자유롭게'], ['90', '90일 안에'], ['180', '180일 안에'], ['365', '365일 안에'], ['date', '날짜 직접 정하기']].map(([k, n]) => `<option value="${k}" ${g.type === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
-  <input class="t" type="date" id="sdate" style="margin-top:8px" value="${g.end ? ST.dayKey(g.end) : ''}" min="${ST.dayKey(now())}" ${g.type === 'date' ? '' : 'hidden'}>
-  <div id="sfree" ${g.type === 'free' ? '' : 'hidden'} style="margin-top:8px">하루 새 말씀 <select id="snew">${[1, 2, 3, 4, 5, 7, 10].map(n => `<option ${s.settings.dailyNew === n ? 'selected' : ''}>${n}</option>`).join('')}</select> 절</div>
-  <p class="small" id="squota" style="margin-top:6px">하루 새 말씀 ${q}절씩 외워요. 밀려도 남은 날에 맞춰 다시 나눠요.</p>
   ${canSpeak() ? `<h3>말씀 듣기</h3><label class="sw">말씀 듣기 속도 <select id="srate">${[[.6, '느리게'], [.9, '보통'], [1.2, '빠르게']].map(([v, n]) => `<option value="${v}" ${s.settings.ttsRate === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
   ${real ? '<p class="small">미리보기에서는 백업, 불러오기, 초기화를 할 수 없어요.</p>' : `<h3>기록 백업</h3><p class="small">학습 기록은 이 기기에만 저장돼요. 앱을 지우거나 기기를 바꾸기 전에 꼭 백업해 주세요.</p>
   <label class="sw" id="cloudrow" ${cloudOK ? '' : 'hidden'}><input type="checkbox" id="scloud" ${s.settings.cloud ? 'checked' : ''}>내 Claude 계정에도 사본 저장</label>
@@ -393,12 +387,12 @@ const actions = {
   verse: b => { verseModal(b.dataset.id); }, go: b => { const back = tab === 'learn' && s.view === 'auto' ? null : { tab, view: s.view }; go(() => { s.back = back; S.startManual(s, 'verse', b.dataset.id, now()); }); },
   peek: b => { $('vt').hidden = false; b.remove(); }, settings: () => { taps = 0; settingsModal(); }, close: () => { hush(); closeModal(); render(true); },
   listen: b => { if (voiceOn >= 0) { hush(); return mark(); } const ids = b.dataset.ids.split(','), t = ids.map(T.textOf); speak(t, s.settings.ttsRate, i => { voiceOn = i; mark(); document.querySelectorAll('.sv.now').forEach(x => x.classList.remove('now')); if (i >= 0 && ids.length > 1) { const x = $('sv' + T.parse(ids[i])[1]); x?.classList.add('now'); x?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }); },
+  update: () => { save(); store.flush(); location.reload(); },
   ver: () => { if (!real && ++taps >= 7) preview(true); }, endpeek: () => preview(false),
   saveset: () => {
-    s.name = $('sname').value.trim() || s.name; const type = $('sgoal').value, g = s.settings.goal; let end = g.end;
-    if (type === 'free') end = null; else if (type === 'date') end = $('sdate').value ? +new Date($('sdate').value + 'T12:00') : inDays(365); else if (type !== g.type) end = inDays(+type);
-    s.settings.goal = { type, end }; s.settings.dailyNew = +$('snew').value; if ($('srate')) s.settings.ttsRate = +$('srate').value;
-    s.settings.cloud = !!cloudOK && !!$('scloud')?.checked; ST.rollDay(s, now()).quota = ST.dailyQuota(s, now()); save(); closeModal(); render();
+    s.name = $('sname').value.trim() || s.name;
+    if ($('srate')) s.settings.ttsRate = +$('srate').value;
+    s.settings.cloud = !!cloudOK && !!$('scloud')?.checked; ST.rollDay(s, now()); save(); closeModal(); render();
   },
   reset: () => { if (!real) resetModal(); },
   doreset: async () => {
@@ -437,9 +431,7 @@ document.addEventListener('input', e => {
   else if (x.dataset.b != null) act({ t: 'blank', i: +x.dataset.b, text: x.value });
   else if (x.id === 'rword') $('rgo').disabled = x.value.trim() !== '초기화';
   else if (x.id === 'oname') $('opre').textContent = x.value.trim() ? `${x.value.trim()}왕국이 세워질 거야!` : '이름을 넣으면 왕국 이름이 정해져요.';
-  else if (x.id === 'sgoal') { $('sdate').hidden = x.value !== 'date'; $('sfree').hidden = x.value !== 'free'; quota(); } else if (['sdate', 'snew'].includes(x.id)) quota();
 });
-function quota() { const type = $('sgoal').value, end = type === 'date' ? ($('sdate').value ? +new Date($('sdate').value + 'T12:00') : null) : type === 'free' ? null : inDays(+type); const q = ST.dailyQuota({ ...s, settings: { goal: { type, end }, dailyNew: +$('snew').value } }, now()); $('squota').textContent = `하루 새 말씀 ${q}절씩 외워요. 밀려도 남은 날에 맞춰 다시 나눠요.`; }
 document.addEventListener('change', async e => { if (['pa', 'pb'].includes(e.target.id)) { R.setRange(s, +$('pa').value, +$('pb').value); save(); render(true); } if (e.target.id === 'bf' && e.target.files[0]) $('bt').value = await e.target.files[0].text(); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('.bk')) { const n = $('b' + (+e.target.dataset.b + 1)); n && !n.readOnly ? n.focus() : act({ t: 'submit' }); } if (e.key === 'Enter' && e.target.matches('.sv[data-a]')) actions.reveal(e.target); if (e.key === 'Escape' && s?.name && !$('modal').hidden) actions.close(); });
 for (const t of ['pointerdown', 'keydown', 'input']) document.addEventListener(t, () => { touched = now(); }, { passive: true, capture: true });
@@ -494,4 +486,9 @@ async function connectCloud(fresh) {
   else if (s.settings.cloud && cloudSave.rev > s.rev + 1) modal(`<h2>더 최근 기록이 있어요</h2><p>다른 기기에서 학습한 ${esc(cloudSave.name)}왕국(레벨 ${Number(cloudSave.level)}, 암기 ${ST.counts(cloudSave).memo}절)을 불러올까요?</p><div class="foot"><button class="btn alt" data-a="close">이 기기 기록 유지</button><button class="btn" data-a="usecloud">불러오기</button></div>`);
 }
 boot();
-if ('serviceWorker' in navigator && !globalThis.claude && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* 새 버전: 뒤에서 받아 둔 뒤 버튼으로 알려 준다. 쓰는 도중에 저절로 바뀌지 않는다 */
+if ('serviceWorker' in navigator && !globalThis.claude && location.protocol.startsWith('http')) {
+  const sw = navigator.serviceWorker; let had = !!sw.controller, checked = 0;
+  sw.addEventListener('controllerchange', () => { if (had) $('newver').hidden = false; had = true; }); // 처음 설치할 때는 알리지 않는다
+  sw.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => { if (!document.hidden && now() - checked > 60e3) { checked = now(); reg.update().catch(() => {}); } })).catch(() => {});
+}

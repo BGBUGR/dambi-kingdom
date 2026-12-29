@@ -1,5 +1,5 @@
 import { OPEN_CHAPTERS, STAGES, levelNeed, DAY } from '../config.js';
-import { TOTAL, chapterLen, vid } from './text.js';
+import { chapterLen, vid } from './text.js';
 
 export const SCHEMA = 1;
 export const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -9,7 +9,7 @@ const addDays = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); r
 export function newState(now = Date.now()) {
   return {
     schema: SCHEMA, rev: 0, created: now, lastSeen: now, name: '',
-    settings: { minutes: 0, ttsRate: 0.9, goal: { type: 'free', end: null }, dailyNew: 2, cloud: false },
+    settings: { minutes: 0, ttsRate: 0.9, dailyNew: 2, cloud: false },
     verses: {}, links: {}, linkQueue: [], cur: null, stash: null, serial: 1,
     exp: 0, level: 1, stage: 0, ledger: {}, days: {}, today: null, quick: null, recent: [], exams: {}, papers: {}, examLog: {}, examPast: {}, examView: 0, tab: 'learn',
     gifts: null, title: null, deco: null, // 받은 선물, 고른 칭호, 풍경에 놓은 아이템(null이면 자동)
@@ -57,18 +57,10 @@ export function stageOf(s) {
   return Math.max(r, s.stage); // 한 번 오른 단계는 내려가지 않는다
 }
 
-/** 목표 기간에 따라 하루 새 말씀 수를 계산. 밀려도 남은 분량을 남은 날로 다시 나눈다. */
-export function dailyQuota(s, now) {
-  const g = s.settings.goal;
-  if (g.type === 'free' || !g.end) return s.settings.dailyNew;
-  const left = TOTAL - counts(s).learned;
-  const days = Math.max(1, Math.round((dayStart(g.end) - dayStart(now)) / DAY) + 1);
-  return Math.max(1, Math.ceil(left / days));
-}
 export function rollDay(s, now) {
   const k = dayKey(now);
   if (s.today?.date !== k) {
-    s.today = { date: k, quota: dailyQuota(s, now), neu: 0, extra: 0, done: false };
+    s.today = { date: k, quota: s.settings.dailyNew, neu: 0, extra: 0, done: false };
     s.quick = null;
     // 날짜가 붙은 중복 방지 기록은 7일이 지나면 정리(영구 기록은 유지)
     const old = dayKey(now - 7 * DAY);
