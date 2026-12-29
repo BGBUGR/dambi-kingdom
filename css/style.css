@@ -214,3 +214,4 @@ input.t{width:100%}
 .who small{display:block;margin:0;line-height:20px;overflow:hidden;text-overflow:ellipsis}.who{line-height:1.1}
 .steps.three{gap:4px}.steps.three .btn{font-size:16px;padding:0 0 2px;white-space:nowrap;border-image-width:8px 20px 22px 20px}
 .peek{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px;background:var(--sun);color:var(--ink);font-size:16px}.peek[hidden]{display:none}[data-a=ver]{user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.look{height:min(300px,42dvh);border:3px solid #a9742f;border-radius:14px;background:center 80%/cover;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}.look .dambi{height:76%;width:auto;margin-bottom:10px}.lookbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}.lookbar h2{margin:0}.lookbar .tool:disabled{opacity:.35}

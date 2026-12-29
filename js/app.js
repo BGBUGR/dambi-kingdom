@@ -64,10 +64,16 @@ function nextGift() {
   const e = $('gift'), h = giftQ.shift(); giftOn = !!h; e.hidden = !h; if (!h) return;
   e.innerHTML = h; e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); setTimeout(nextGift, 2300);
 }
+/** 지나온 담비 모습을 배경과 함께 크게 본다. 보기만 하고 지금 모습은 바뀌지 않는다 */
+function lookModal(i) {
+  const g = STAGES[i]; if (!g || i > s.stage) return;
+  const go = (k, t) => `<button class="tool" data-a="look" data-i="${k}" ${STAGES[k] && k <= s.stage ? '' : 'disabled'}>${t}</button>`;
+  modal(`<div class="look" style="background-image:url('${BACKGROUND[g.id]}')">${CHARACTER.render(g.id)}</div><div class="lookbar">${go(i - 1, '이전')}<div class="center"><h2>${esc(g.name)}</h2><p class="small">${i ? `장 시험 ${g.exam}장 통과` : '처음 만난 담비'}</p></div>${go(i + 1, '다음')}</div><div class="foot"><button class="btn" data-a="gifts">돌아가기</button></div>`);
+}
 function giftsModal() {
   const n = G.nextLevel(s), use = G.titleOf(s), on = G.placed(s), all = G.stamps(s).filter(x => G.has(s, x.id)), k = $('modal').querySelector('.sheet>div')?.scrollTop || 0;
   modal(`<h2>내 보물</h2>${n ? `<p class="small">레벨 ${n.lv} 선물: ${WHAT[n.kind]} ‘${esc(n.name)}’ · 경험치 ${n.left} 남음</p>` : '<p class="small">레벨 선물을 모두 모았어요!</p>'}
-  <h3>담비 성장</h3><p class="small">${STAGES[s.stage + 1] ? `장 시험을 통과하면 자라요. 다음 ‘${esc(STAGES[s.stage + 1].name)}’까지 ${ST.counts(s).exam} / ${STAGES[s.stage + 1].exam}장` : '담비가 끝까지 자랐어요!'}</p><div class="items grow">${STAGES.map((g, i) => `<div class="${i > s.stage ? 'lock' : i === s.stage ? 'now' : ''}" ${i === s.stage ? 'aria-current="true"' : ''}>${CHARACTER.render(g.id)}<small>${esc(g.name)}</small><small>${i > s.stage ? `시험 ${g.exam}장 통과` : i === s.stage ? '지금' : '달성'}</small></div>`).join('')}</div>
+  <h3>담비 성장</h3><p class="small">${STAGES[s.stage + 1] ? `장 시험을 통과하면 자라요. 다음 ‘${esc(STAGES[s.stage + 1].name)}’까지 ${ST.counts(s).exam} / ${STAGES[s.stage + 1].exam}장` : '담비가 끝까지 자랐어요!'} 누르면 크게 볼 수 있어요.</p><div class="items grow">${STAGES.map((g, i) => `<${i > s.stage ? 'div class="lock"' : `button data-a="look" data-i="${i}" class="${i === s.stage ? 'now' : ''}"`} ${i === s.stage ? 'aria-current="true"' : ''}>${CHARACTER.render(g.id)}<small>${esc(g.name)}</small><small>${i > s.stage ? `시험 ${g.exam}장 통과` : i === s.stage ? '지금' : '달성'}</small></${i > s.stage ? 'div' : 'button'}>`).join('')}</div>
   <h3>칭호</h3><div class="tags">${G.mine(s, 'title').map(x => `<button class="tool" data-a="wear" data-id="${x.id}" aria-pressed="${x.name === use}">${esc(x.name)}</button>`).join('')}</div>
   <h3>아이템</h3><p class="small">누르면 담비 옆에 놓아요. 세 개까지 놓을 수 있어요.</p><div class="items">${G.LEVELS.filter(x => x.kind === 'item').map(x => G.has(s, x.id) ? `<button data-a="place" data-id="${x.id}" aria-pressed="${on.includes(x.id)}">${icon(x.icon)}<small>${esc(x.name)}</small></button>` : `<div class="lock">${icon(x.icon)}<small>레벨 ${x.lv}</small></div>`).join('')}</div>
   <h3>도장 ${all.length}개</h3>${G.nextStamps(s).map(x => `<div class="row"><span>${icon(x.icon)} ${x.name}</span><span>${x.now} / ${x.at}</span></div>`).join('')}<div class="items">${all.reverse().map(x => `<div>${icon(x.icon)}<small>${x.name}</small></div>`).join('')}</div>
@@ -370,7 +376,7 @@ const actions = {
   },
   rewrite: () => { R.rewrite(s); save(); render(); say('천천히 떠올려 보자.'); },
   writeall: b => { R.choose(s, +b.dataset.c, +b.dataset.f, +b.dataset.l, 'write'); s.tab = tab = 'learn'; actions.study(); },
-  gifts: () => { if (s.name) giftsModal(); }, wear: b => { G.wear(s, b.dataset.id); save(); chrome(); giftsModal(); }, place: b => { G.place(s, b.dataset.id); save(); chrome(); giftsModal(); },
+  gifts: () => { if (s.name) giftsModal(); }, look: b => lookModal(+b.dataset.i), wear: b => { G.wear(s, b.dataset.id); save(); chrome(); giftsModal(); }, place: b => { G.place(s, b.dataset.id); save(); chrome(); giftsModal(); },
   start: () => go(() => S.startNext(s, now())),
   extra: () => go(() => { s.today.extra++; S.startNext(s, now()); }),
   review: () => go(() => { const id = S.dueReviews(s, now())[0]; if (s.cur?.kind === 'review' && !s.cur.manual) return; S.startManual(s, 'verse', id, now()); }),
