@@ -6,6 +6,7 @@ import { Store, pack, unpack } from './store.js';
 import * as X from './engine/exam.js';
 import * as R from './engine/study.js';
 import * as G from './engine/rewards.js';
+import { maxState } from './engine/preview.js';
 import { CHARACTER, BACKGROUND, icon } from '../assets/config.js';
 import { speak, stop, canSpeak } from './sound.js';
 import * as cloud from './cloud.js';
@@ -18,7 +19,8 @@ let s, tab = 'learn', touched = Date.now(), shownStage = -1, voiceOn = -1, past 
 const now = () => Date.now();
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const mmss = sec => sec >= 3600 ? `${Math.floor(sec / 3600)}시간 ${Math.round(sec % 3600 / 60)}분` : `${Math.floor(sec / 60)}분`;
-const save = () => { const got = s.name ? G.sync(s, now()) : []; if (!store.save(s) && !save.warned) { save.warned = true; note('기기 저장 공간을 쓸 수 없어요. 설정에서 백업해 주세요!'); } if (got.length) gift(got); };
+let real = null, taps = 0; // real: 만렙 미리보기 동안 치워 둔 진짜 기록. 미리보기 중에는 아무것도 저장하지 않는다
+const save = () => { if (real) return; const got = s.name ? G.sync(s, now()) : []; if (!store.save(s) && !save.warned) { save.warned = true; note('기기 저장 공간을 쓸 수 없어요. 설정에서 백업해 주세요!'); } if (got.length) gift(got); };
 
 /* ───── 캐릭터 연출 ───── */
 /** 시험 칸에는 담비가 없으므로 꼭 필요한 안내는 제출 버튼 위에도 적는다 */
@@ -300,10 +302,10 @@ function settingsModal() {
   <div id="sfree" ${g.type === 'free' ? '' : 'hidden'} style="margin-top:8px">하루 새 말씀 <select id="snew">${[1, 2, 3, 4, 5, 7, 10].map(n => `<option ${s.settings.dailyNew === n ? 'selected' : ''}>${n}</option>`).join('')}</select> 절</div>
   <p class="small" id="squota" style="margin-top:6px">하루 새 말씀 ${q}절씩 외워요. 밀려도 남은 날에 맞춰 다시 나눠요.</p>
   ${canSpeak() ? `<h3>말씀 듣기</h3><label class="sw">말씀 듣기 속도 <select id="srate">${[[.6, '느리게'], [.9, '보통'], [1.2, '빠르게']].map(([v, n]) => `<option value="${v}" ${s.settings.ttsRate === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
-  <h3>기록 백업</h3><p class="small">학습 기록은 이 기기에만 저장돼요. 앱을 지우거나 기기를 바꾸기 전에 꼭 백업해 주세요.</p>
+  ${real ? '<p class="small">미리보기에서는 백업과 불러오기를 할 수 없어요.</p>' : `<h3>기록 백업</h3><p class="small">학습 기록은 이 기기에만 저장돼요. 앱을 지우거나 기기를 바꾸기 전에 꼭 백업해 주세요.</p>
   <label class="sw" id="cloudrow" ${cloudOK ? '' : 'hidden'}><input type="checkbox" id="scloud" ${s.settings.cloud ? 'checked' : ''}>내 Claude 계정에도 사본 저장</label>
-  <div class="tools"><button class="tool" data-a="export">파일로 저장</button><button class="tool" data-a="copy">글자로 복사</button><button class="tool" data-a="import">불러오기</button></div><div id="bk"></div>
-  <h3>정보</h3><p class="small">담비의 왕국 ${VERSION} · 본문: 성경전서 개역한글판 (대한성서공회, 1961)<br>글꼴: 주아, 고운돋움 (SIL OFL)</p>
+  <div class="tools"><button class="tool" data-a="export">파일로 저장</button><button class="tool" data-a="copy">글자로 복사</button><button class="tool" data-a="import">불러오기</button></div><div id="bk"></div>`}
+  <h3>정보</h3><p class="small"><span data-a="ver">담비의 왕국 ${VERSION}</span> · 본문: 성경전서 개역한글판 (대한성서공회, 1961)<br>글꼴: 주아, 고운돋움 (SIL OFL)</p>
   <div class="foot"><button class="btn" data-a="saveset">완료</button></div>`);
 }
 function onboarding(found) {
@@ -375,13 +377,14 @@ const actions = {
   weak: () => go(() => { const all = S.known(s).filter(id => s.verses[id]?.learned), w = S.weakVerses(s).filter(id => all.includes(id)); const id = w[0] || all.sort((a, b) => s.verses[a].last - s.verses[b].last)[0]; if (id) S.startManual(s, 'verse', id, now()); }),
   range: () => { const a = +$('la').value, b = +$('lb').value, c = +$('lc').value; if (b <= a) return note('끝 절을 더 뒤로 골라 줘!'); if (a === 1 && b === T.chapterLen(c)) return actions.exam({ dataset: { c } }); go(() => S.startManual(s, 'link', S.linkId(c, a, b), now())); },
   verse: b => { verseModal(b.dataset.id); }, go: b => { const back = tab === 'learn' && s.view === 'auto' ? null : { tab, view: s.view }; go(() => { s.back = back; S.startManual(s, 'verse', b.dataset.id, now()); }); },
-  peek: b => { $('vt').hidden = false; b.remove(); }, settings: () => { settingsModal(); }, close: () => { hush(); closeModal(); render(true); },
+  peek: b => { $('vt').hidden = false; b.remove(); }, settings: () => { taps = 0; settingsModal(); }, close: () => { hush(); closeModal(); render(true); },
   listen: b => { if (voiceOn >= 0) { hush(); return mark(); } const ids = b.dataset.ids.split(','), t = ids.map(T.textOf); speak(t, s.settings.ttsRate, i => { voiceOn = i; mark(); document.querySelectorAll('.sv.now').forEach(x => x.classList.remove('now')); if (i >= 0 && ids.length > 1) { const x = $('sv' + T.parse(ids[i])[1]); x?.classList.add('now'); x?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }); },
+  ver: () => { if (!real && ++taps >= 7) preview(true); }, endpeek: () => preview(false),
   saveset: () => {
     s.name = $('sname').value.trim() || s.name; const type = $('sgoal').value, g = s.settings.goal; let end = g.end;
     if (type === 'free') end = null; else if (type === 'date') end = $('sdate').value ? +new Date($('sdate').value + 'T12:00') : inDays(365); else if (type !== g.type) end = inDays(+type);
     s.settings.goal = { type, end }; s.settings.dailyNew = +$('snew').value; if ($('srate')) s.settings.ttsRate = +$('srate').value;
-    s.settings.cloud = !!cloudOK && $('scloud').checked; ST.rollDay(s, now()).quota = ST.dailyQuota(s, now()); save(); closeModal(); render();
+    s.settings.cloud = !!cloudOK && !!$('scloud')?.checked; ST.rollDay(s, now()).quota = ST.dailyQuota(s, now()); save(); closeModal(); render();
   },
   export: async () => { try { await cloud.saveFile(`dambi-${ST.dayKey(now())}.json`, pack(s)); } catch { $('bk').innerHTML = '<p class="warn">파일로 저장하지 못했어요. 글자로 복사를 써 주세요.</p>'; } },
   copy: async () => { const raw = pack(s); $('bk').innerHTML = '<p class="small" id="cp" style="margin:8px 0 4px">아래 글자를 메모장에 붙여 두세요.</p><textarea readonly id="bt" aria-label="백업 내용"></textarea>'; $('bt').value = raw; $('bt').select(); try { await navigator.clipboard.writeText(raw); $('cp').textContent = '복사했어요. 메모장에 붙여 두세요.'; } catch { /* 직접 복사 */ } },
@@ -391,10 +394,16 @@ const actions = {
     if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = '바꾸기'; $('bmsg').innerHTML = `<p class="warn">${esc(st.name)}왕국 · 레벨 ${Number(st.level)} · 암기 ${ST.counts(st).memo}절 기록으로 지금 기록을 바꿉니다.</p>`; return; }
     adopt(st);
   },
-  begin: () => { const n = $('oname').value.trim(); if (!n) { $('oname').focus(); $('opre').textContent = '이름을 먼저 지어 줘!'; return; } s.name = n; s.settings.cloud = !!cloudOK && $('scloud').checked; ask(); closeModal(); s.view = 'pick'; tab = s.tab = 'learn'; save(); render(); say('어디부터 외워 볼까?'); },
+  begin: () => { const n = $('oname').value.trim(); if (!n) { $('oname').focus(); $('opre').textContent = '이름을 먼저 지어 줘!'; return; } s.name = n; s.settings.cloud = !!cloudOK && !!$('scloud')?.checked; ask(); closeModal(); s.view = 'pick'; tab = s.tab = 'learn'; save(); render(); say('어디부터 외워 볼까?'); },
   restorecloud: () => adopt(cloudSave), usecloud: () => adopt(cloudSave),
 };
-function adopt(st) { const rev = Math.max(st.rev, s.rev); s = st; s.rev = rev; ST.rollDay(s, now()); shownStage = -1; tab = 'learn'; save(); closeModal(); render(); say('돌아왔구나!'); }
+/** 관리자용 만렙 미리보기 켜고 끄기. 끄거나 앱을 다시 열면 진짜 기록으로 돌아온다 */
+function preview(on) {
+  taps = 0; hush(); clearTimeout(preview.t);
+  if (on) { save(); store.flush(); real = s; s = maxState(real.name, real.settings, now()); } else { const d = store.read(); s = d && d.rev > real.rev ? d : real; real = null; ST.rollDay(s, now()); }
+  $('peek').hidden = !on; shownStage = -1; past = false; tab = on || s.tab !== 'exam' || !s.examView ? 'learn' : 'exam'; closeModal(); render(); say(on ? '끝까지 자란 모습이야!' : '돌아왔구나!');
+}
+function adopt(st) { if (real) return; const rev = Math.max(st.rev, s.rev); s = st; s.rev = rev; ST.rollDay(s, now()); shownStage = -1; tab = 'learn'; save(); closeModal(); render(); say('돌아왔구나!'); }
 function mark() { document.querySelectorAll('[data-a=listen]').forEach(b => { b.textContent = voiceOn >= 0 ? '멈추기' : '듣기'; b.setAttribute('aria-pressed', voiceOn >= 0); }); }
 const ask = () => { try { navigator.storage?.persist?.().catch(() => {}); } catch { /* 미지원 */ } };
 
@@ -434,10 +443,10 @@ setInterval(() => {
 addEventListener('pagehide', () => { store.flush(); cloud.flush(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hush(); store.flush(); cloud.flush(); }
-  else if (s?.name) { const d = store.read(); if (d && d.rev > s.rev) s = d; ST.rollDay(s, now()); if (!document.activeElement?.matches?.('textarea,input')) render(true); else chrome(); }
+  else if (s?.name) { const d = real ? null : store.read(); if (d && d.rev > s.rev) s = d; ST.rollDay(s, now()); if (!document.activeElement?.matches?.('textarea,input')) render(true); else chrome(); }
 });
 // 다른 탭에서 학습했다면 최신 기록으로 맞춘다 (경험치 중복·덮어쓰기 방지)
-addEventListener('storage', () => { const d = store.read(); if (d && s && d.rev > s.rev) { s = d; render(true); } });
+addEventListener('storage', () => { const d = real ? null : store.read(); if (d && s && d.rev > s.rev) { s = d; render(true); } });
 
 /* ───── 시작 ───── */
 let cloudOK = false, cloudSave = null;

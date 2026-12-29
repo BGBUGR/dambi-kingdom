@@ -213,3 +213,4 @@ input.t{width:100%}
 @media(prefers-reduced-motion:reduce){.gift.in{animation:none!important}}
 .who small{display:block;margin:0;line-height:20px;overflow:hidden;text-overflow:ellipsis}.who{line-height:1.1}
 .steps.three{gap:4px}.steps.three .btn{font-size:16px;padding:0 0 2px;white-space:nowrap;border-image-width:8px 20px 22px 20px}
+.peek{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px;background:var(--sun);color:var(--ink);font-size:16px}.peek[hidden]{display:none}[data-a=ver]{user-select:none;-webkit-user-select:none;touch-action:manipulation}
